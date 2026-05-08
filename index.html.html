@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizator Turnira</title>
+    <style>
+        body { font-family: sans-serif; background: #f4f4f9; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        .container { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
+        h2 { color: #333; text-align: center; }
+        textarea { width: 100%; height: 80px; margin-bottom: 10px; padding: 10px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; margin-bottom: 5px; }
+        button:hover { background: #218838; }
+        .match-card { background: #fff; border: 2px solid #e0e0e0; padding: 15px; margin: 10px 0; border-radius: 8px; }
+        .team-row { display: flex; justify-content: space-between; align-items: center; margin: 5px 0; }
+        input[type="number"] { width: 50px; padding: 5px; text-align: center; }
+        .bye { color: #666; font-style: italic; font-size: 0.9em; }
+        .winner-announcement { background: #ffd700; padding: 15px; text-align: center; font-weight: bold; border-radius: 5px; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🏆 Školski Turnir</h2>
+    <div id="setup-section">
+        <p>Unesite ekipe (razdvojene zarezom):</p>
+        <textarea id="ekipeInput" placeholder="Npr: Crveni, Plavi, Zeleni, Žuti, Orlovi"></textarea>
+        <button onclick="pokreniTurnir()">Generiši Turnir</button>
+    </div>
+
+    <div id="bracket-section"></div>
+    <div id="winner-section"></div>
+</div>
+
+<script>
+    let trenutneEkipe = [];
+    let pobedniciRunde = [];
+
+    function pokreniTurnir() {
+        const input = document.getElementById('ekipeInput').value;
+        trenutneEkipe = input.split(',').map(s => s.trim()).filter(s => s !== "");
+        
+        if (trenutneEkipe.length < 2) {
+            alert("Unesite bar 2 ekipe!");
+            return;
+        }
+
+        // Nasumično mešanje (Shuffle)
+        trenutneEkipe.sort(() => Math.random() - 0.5);
+        prikaziRundu();
+    }
+
+    function prikaziRundu() {
+        const bracket = document.getElementById('bracket-section');
+        bracket.innerHTML = `<h3>Runda u toku...</h3>`;
+        pobedniciRunde = [];
+        
+        let ekipeZaPrikaz = [...trenutneEkipe];
+
+        // Provera neparnog broja (Bye)
+        if (ekipeZaPrikaz.length % 2 !== 0) {
+            let byeEkipa = ekipeZaPrikaz.pop();
+            pobedniciRunde.push(byeEkipa);
+            bracket.innerHTML += `<div class="match-card bye">Ekipa <b>${byeEkipa}</b> prolazi direktno dalje.</div>`;
+        }
+
+        for (let i = 0; i < ekipeZaPrikaz.length; i += 2) {
+            let t1 = ekipeZaPrikaz[i];
+            let t2 = ekipeZaPrikaz[i+1];
+            
+            let html = `
+                <div class="match-card" id="match-${i}">
+                    <div class="team-row">
+                        <span>${t1}</span>
+                        <input type="number" id="score-${i}-1" min="0" value="0">
+                    </div>
+                    <div class="team-row">
+                        <span>${t2}</span>
+                        <input type="number" id="score-${i}-2" min="0" value="0">
+                    </div>
+                    <div id="penali-${i}" style="display:none; margin-top:5px; color:red; font-size:0.8em;">
+                        Nerešeno! Unesite rezultat penala: 
+                        <input type="number" id="pen-score-${i}-1" placeholder="P1" style="width:35px"> : 
+                        <input type="number" id="pen-score-${i}-2" placeholder="P2" style="width:35px">
+                    </div>
+                    <button style="margin-top:10px; background:#007bff" onclick="registrujRezultat(${i}, '${t1}', '${t2}')">Potvrdi</button>
+                </div>
+            `;
+            bracket.innerHTML += html;
+        }
+        
+        document.getElementById('setup-section').style.display = 'none';
+    }
+
+    function registrujRezultat(id, t1, t2) {
+        let s1 = parseInt(document.getElementById(`score-${id}-1`).value);
+        let s2 = parseInt(document.getElementById(`score-${id}-2`).value);
+        let pobednik = "";
+
+        if (s1 > s2) {
+            pobednik = t1;
+        } else if (s2 > s1) {
+            pobednik = t2;
+        } else {
+            // Aktiviraj penale ako već nisu vidljivi
+            let penaliDiv = document.getElementById(`penali-${id}`);
+            if (penaliDiv.style.display === 'none') {
+                penaliDiv.style.display = 'block';
+                return;
+            }
+            
+            let p1 = parseInt(document.getElementById(`pen-score-${id}-1`).value);
+            let p2 = parseInt(document.getElementById(`pen-score-${id}-2`).value);
+            
+            if (p1 === p2) {
+                alert("Penali ne mogu biti nerešeni!");
+                return;
+            }
+            pobednik = p1 > p2 ? t1 : t2;
+        }
+
+        pobedniciRunde.push(pobednik);
+        document.getElementById(`match-${id}`).innerHTML = `✅ Pobednik: <b>${pobednik}</b>`;
+
+        // Provera da li su sve utakmice završene
+        proveriKrajRunde();
+    }
+
+    function proveriKrajRunde() {
+        let brojUtakmica = Math.floor(trenutneEkipe.length / 2);
+        let ukupnoPotrebnihPobednika = brojUtakmica + (trenutneEkipe.length % 2);
+
+        if (pobedniciRunde.length === ukupnoPotrebnihPobednika) {
+            if (pobedniciRunde.length === 1) {
+                prikaziSampiona(pobedniciRunde[0]);
+            } else {
+                let btn = document.createElement("button");
+                btn.innerText = "Sledeća runda ➡️";
+                btn.onclick = () => {
+                    trenutneEkipe = [...pobedniciRunde];
+                    prikaziRundu();
+                };
+                document.getElementById('bracket-section').appendChild(btn);
+            }
+        }
+    }
+
+    function prikaziSampiona(sampion) {
+        document.getElementById('bracket-section').innerHTML = "";
+        document.getElementById('winner-section').innerHTML = `
+            <div class="winner-announcement">
+                🎉 ŠAMPION TURNIRA JE: <br>
+                <span style="font-size:2em;">${sampion}</span>
+            </div>
+            <button onclick="location.reload()" style="margin-top:20px; background:#6c757d">Novi turnir</button>
+        `;
+    }
+</script>
+
+</body>
+</html>
